@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Ledger — SKU Price Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Archivo+Black&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F5F1E6;
+    --paper-shade:#EAE4D4;
+    --ink:#20221F;
+    --ink-soft:#5C5F58;
+    --green:#1F5C4C;
+    --green-dark:#163F35;
+    --stamp-red:#A8402F;
+    --rule:#C9C2AC;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0;
+    min-height:100vh;
+    background:var(--ink);
+    font-family:'Space Mono', monospace;
+    color:var(--ink);
+    display:flex;
+    justify-content:center;
+    padding:0 0 140px;
+  }
+  .receipt{
+    width:100%;
+    max-width:560px;
+    background:var(--paper);
+    position:relative;
+    padding:0 0 8px;
+    min-height:100vh;
+  }
+  @media (min-width:600px){
+    body{ padding:32px 16px 140px; }
+    .receipt{
+      min-height:auto;
+      box-shadow:0 30px 60px rgba(0,0,0,0.45);
+    }
+    .receipt::before, .receipt::after{
+      content:"";
+      position:absolute;
+      left:0; right:0;
+      height:14px;
+      background:radial-gradient(circle at 8px 8px, var(--ink) 7px, transparent 7.5px) repeat-x;
+      background-size:16px 16px;
+    }
+    .receipt::before{ top:-7px; }
+    .receipt::after{ bottom:-7px; transform:rotate(180deg); }
+  }
+
+  .head{
+    padding:28px 20px 18px;
+    text-align:center;
+    border-bottom:2px dashed var(--rule);
+  }
+  .head .stamp{
+    font-family:'Archivo Black', sans-serif;
+    font-size:24px;
+    letter-spacing:1px;
+    color:var(--green-dark);
+    margin:0 0 4px;
+  }
+  .head .sub{
+    font-size:10px;
+    letter-spacing:2.5px;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin:0;
+  }
+
+  .rows{ padding:16px 14px 4px; }
+
+  .tabs{
+    display:flex;
+    gap:8px;
+    margin-bottom:16px;
+  }
+  .tab-btn{
+    flex:1;
+    font-family:'Space Mono', monospace;
+    font-weight:700;
+    font-size:12px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    padding:12px 8px;
+    border:1.5px solid var(--green);
+    background:transparent;
+    color:var(--green-dark);
+    border-radius:6px;
+    cursor:pointer;
+  }
+  .tab-btn.active{
+    background:var(--green-dark);
+    color:var(--paper);
+    border-color:var(--green-dark);
+  }
+
+  /* Mobile-first: each item is a labeled card */
+  .row{
+    background:var(--paper-shade);
+    border:1px solid var(--rule);
+    border-radius:6px;
+    padding:14px;
+    margin-bottom:12px;
+    position:relative;
+  }
+  .field{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+    margin-bottom:10px;
+  }
+  .field:last-of-type{ margin-bottom:0; }
+  .field label{
+    font-size:9px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+  }
+  .field input{
+    width:100%;
+    font-family:'Space Mono', monospace;
+    font-size:16px; /* prevents iOS auto-zoom */
+    background:var(--paper);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:10px 10px;
+    color:var(--ink);
+    outline:none;
+  }
+  .field input:focus{ border-color:var(--green); }
+  .qty-price{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .row-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:10px;
+    padding-top:10px;
+    border-top:1px dashed var(--rule);
+  }
+  .line-total{
+    font-weight:700;
+    font-size:15px;
+  }
+  .del-btn{
+    background:none;
+    border:1px solid var(--stamp-red);
+    color:var(--stamp-red);
+    font-size:11px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    cursor:pointer;
+    padding:8px 12px;
+    border-radius:4px;
+    font-family:'Space Mono', monospace;
+  }
+  .del-btn:active{ background:var(--stamp-red); color:var(--paper); }
+
+  .add-row{
+    margin:6px 0 6px;
+    background:none;
+    border:1.5px dashed var(--green);
+    color:var(--green-dark);
+    font-family:'Space Mono', monospace;
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    padding:14px;
+    width:100%;
+    cursor:pointer;
+    border-radius:6px;
+  }
+  .add-row:active{ background:rgba(31,92,76,0.12); }
+
+  .totals{
+    margin:18px 14px 0;
+    padding-top:14px;
+    border-top:2px dashed var(--rule);
+    font-size:13px;
+  }
+  .totals-line{
+    display:flex;
+    justify-content:space-between;
+    padding:6px 4px;
+    color:var(--ink-soft);
+  }
+  .totals-line strong{ color:var(--ink); font-weight:700; font-size:15px; }
+
+  .discount-block{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    padding:8px 4px;
+    flex-wrap:wrap;
+  }
+  .discount-block label{
+    font-size:10px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    white-space:nowrap;
+    flex:1 0 100%;
+  }
+  .discount-block input[type="number"]{
+    flex:1;
+    font-family:'Space Mono', monospace;
+    font-size:16px;
+    background:var(--paper-shade);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:10px;
+    text-align:right;
+  }
+  .discount-block select{
+    font-family:'Space Mono', monospace;
+    font-size:14px;
+    background:var(--paper-shade);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:10px 8px;
+  }
+
+  /* Sticky net total bar for easy viewing while scrolling on phone */
+  .net-sticky{
+    position:sticky;
+    bottom:0;
+    left:0;
+    right:0;
+    margin-top:18px;
+    padding:16px 20px calc(16px + env(safe-area-inset-bottom));
+    background:var(--green-dark);
+    color:var(--paper);
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    box-shadow:0 -8px 20px rgba(0,0,0,0.25);
+  }
+  .net-sticky .label{
+    font-size:11px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    opacity:0.85;
+  }
+  .net-sticky .value{
+    font-size:24px;
+    font-weight:700;
+  }
+
+  .foot{
+    text-align:center;
+    padding:18px 20px 4px;
+    font-size:9px;
+    letter-spacing:1.5px;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+  }
+
+  @media (min-width:520px){
+    .qty-price{ grid-template-columns:1fr 1fr; }
+    .row{ padding:16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="receipt">
+  <div class="head">
+    <p class="stamp">SKU LEDGER</p>
+    <p class="sub">price &amp; discount calculator</p>
+  </div>
+
+  <div class="rows">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabMen" type="button">Menswear</button>
+      <button class="tab-btn" id="tabWomen" type="button">Womenswear</button>
+    </div>
+    <div class="field" style="margin-bottom:14px;">
+      <label for="searchBox">Find SKU or item</label>
+      <input type="text" id="searchBox" placeholder="Type to filter…">
+    </div>
+    <div id="rowContainer"></div>
+    <button class="add-row" id="addRowBtn" type="button">+ Add item</button>
+  </div>
+
+  <div class="totals">
+    <div class="totals-line"><span>Subtotal</span><strong id="subtotal">₹0.00</strong></div>
+
+    <div class="discount-block">
+      <label for="discVal">Discount</label>
+      <input type="number" inputmode="decimal" id="discVal" value="0" min="0" step="0.01">
+      <select id="discType">
+        <option value="pct">%</option>
+        <option value="flat">₹ flat</option>
+      </select>
+    </div>
+
+    <div class="totals-line"><span>Discount applied</span><strong id="discAmt">₹0.00</strong></div>
+  </div>
+
+  <div class="net-sticky">
+    <span class="label">Net total</span>
+    <span class="value" id="netTotal">₹0.00</span>
+  </div>
+
+  <div class="foot">Tap a field to edit · totals update live</div>
+</div>
+
+<script>
+let rows = [];
+let idCounter = 0;
+
+function addRow(sku='', item='', qty=1, price=0, categoryOverride=null){
+  idCounter++;
+  const category = categoryOverride || (sku.trim().toUpperCase().startsWith('W') ? 'women' : 'men');
+  rows.push({ id: idCounter, sku, item, qty, price, category });
+  render();
+}
+
+function removeRow(id){
+  rows = rows.filter(r => r.id !== id);
+  render();
+}
+
+function updateRow(id, field, value){
+  const row = rows.find(r => r.id === id);
+  if(!row) return;
+  if(field === 'qty' || field === 'price'){
+    row[field] = parseFloat(value) || 0;
+  } else {
+    row[field] = value;
+  }
+  calcTotals();
+}
+
+function fmt(n){
+  return '₹' + n.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+let filterText = '';
+let activeTab = 'men';
+
+function render(){
+  const container = document.getElementById('rowContainer');
+  container.innerHTML = '';
+  const visibleRows = rows.filter(r => {
+    if(r.category !== activeTab) return false;
+    if(!filterText) return true;
+    const q = filterText.toLowerCase();
+    return r.sku.toLowerCase().includes(q) || r.item.toLowerCase().includes(q);
+  });
+  visibleRows.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'row';
+    div.innerHTML = `
+      <div class="field">
+        <label>SKU</label>
+        <input type="text" placeholder="SKU-001" value="${escapeHtml(r.sku)}" data-field="sku">
+      </div>
+      <div class="field">
+        <label>Item</label>
+        <input type="text" placeholder="Item name" value="${escapeHtml(r.item)}" data-field="item">
+      </div>
+      <div class="qty-price">
+        <div class="field">
+          <label>Qty</label>
+          <input type="number" inputmode="decimal" min="0" step="1" value="${r.qty}" data-field="qty">
+        </div>
+        <div class="field">
+          <label>Unit ₹</label>
+          <input type="number" inputmode="decimal" min="0" step="0.01" value="${r.price}" data-field="price">
+        </div>
+      </div>
+      <div class="row-footer">
+        <span class="line-total">${fmt(r.qty * r.price)}</span>
+        <button class="del-btn" type="button">Remove</button>
+      </div>
+    `;
+    const inputs = div.querySelectorAll('input');
+    inputs.forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        updateRow(r.id, e.target.dataset.field, e.target.value);
+        div.querySelector('.line-total').textContent = fmt(r.qty * r.price);
+      });
+    });
+    div.querySelector('.del-btn').addEventListener('click', () => removeRow(r.id));
+    container.appendChild(div);
+  });
+  calcTotals();
+}
+
+function calcTotals(){
+  const subtotal = rows.reduce((sum, r) => sum + (r.qty * r.price), 0);
+  const discType = document.getElementById('discType').value;
+  const discVal = parseFloat(document.getElementById('discVal').value) || 0;
+
+  let discAmt = discType === 'pct' ? subtotal * (discVal / 100) : discVal;
+  if(discAmt > subtotal) discAmt = subtotal;
+  if(discAmt < 0) discAmt = 0;
+
+  const net = subtotal - discAmt;
+
+  document.getElementById('subtotal').textContent = fmt(subtotal);
+  document.getElementById('discAmt').textContent = fmt(discAmt);
+  document.getElementById('netTotal').textContent = fmt(net);
+}
+
+document.getElementById('addRowBtn').addEventListener('click', () => addRow('', '', 1, 0, activeTab));
+document.getElementById('searchBox').addEventListener('input', (e) => {
+  filterText = e.target.value;
+  render();
+});
+document.getElementById('tabMen').addEventListener('click', () => switchTab('men'));
+document.getElementById('tabWomen').addEventListener('click', () => switchTab('women'));
+
+function switchTab(tab){
+  activeTab = tab;
+  document.getElementById('tabMen').classList.toggle('active', tab === 'men');
+  document.getElementById('tabWomen').classList.toggle('active', tab === 'women');
+  render();
+}
+document.getElementById('discVal').addEventListener('input', calcTotals);
+document.getElementById('discType').addEventListener('change', calcTotals);
+
+const seedData = [
+  // MEN'S SHIRTS
+  ['MS-01','Demin Shirt (L)',1899],
+  ['MS-02','Beige & Mustard Stripe Shirt (L)',1399],
+  ['MS-03','Checks Linen Shirt (L)',2499],
+  ['MS-04','Cotton Motif Shirt (L)',3099],
+  ['MS-05','Grey Crush Shirt (L)',3199],
+  ['MS-06','Shacket Shirt (L)',2250],
+  ['MS-07','Grey Color Block Shirt (M)',1699],
+  ['MS-08','Beige Left Placket Shirt (M)',1799],
+  ['MS-09','Clay Stitch Lines Shirt (M)',1999],
+  ['MS-10','Grey Cotton Placket Shirt (M)',1499],
+  ['MS-11','Black Hem Detailing Shirt (L)',1799],
+  ['MS-12','Story Hand Paint Shirt (M)',4799],
+  ['MS-13','Blue Floral Print Shirt (M)',1650],
+  ['MS-14','White Hand-Paint Shirt (M)',4799],
+  ['MS-15','Beige Printed (M)',1650],
+  ['MS-16','Beige Shaded (M)',1650],
+  ['MS-17','Beige Linen with Stitch Lines (M)',2099],
+  ['MS-18','Cream Shirt (XL)',3699],
+  ['MS-19','Blue Shirt (XL)',4750],
+  ['MS-20','Olive Green Shirt (XL)',1950],
+  ['MS-21','Crocodile Shirt (XXXL)',5499],
+  ['MS-22','Black Panther (XXXL)',5999],
+  ['MS-23','Orange Zebra Shirt (XXXL)',3999],
+  ['MS-24','Beige Linen Buckle Shirt (XXXL)',5499],
+  ['MS-25','Red Shirt (M)',2199],
+  ['MS-26','Brown Checks Shirt (M)',2199],
+  ['MS-27','Light Brown Double Pocket Shirt (M)',2399],
+  // MEN'S KURTA
+  ['MK-01','Olive Kurta With Piping (M)',2250],
+  ['MK-02','Color Block Kurta (M)',2499],
+  ['MK-03','Dark Brown Short Kurta (M)',1699],
+  ['MK-04','Black Kurta & Jacket With Piping (M)',9200],
+  // MEN'S SHACKET
+  ['MSH-01','Linen Shacket & Pants (M)',6499],
+  // MEN'S BLAZER
+  ['MB-01','Brown Blazer (L)',8999],
+  // WOMEN'S DRESS
+  ['WD-01','A-Line Stripe Dress (L)',1550],
+  ['WD-02','Black Stripes Satin Dress (S)',3499],
+  ['WD-03','Khadi Dress Jacket Set (XL)',3799],
+  ['WD-04','A-Line Yellow Dress (L)',2850],
+  ['WD-05','White Long Dress (L)',3950],
+  ['WD-06','Grey Stripes with Floral (L)',2550],
+  ['WD-07','Future Dusk Dress (M)',4099],
+  ['WD-08','Nazakat Blue Pink Dress (M)',3499],
+  ['WD-09','Golden Dress (M)',4799],
+  ['WD-10','Yellow Satin Dress (S)',3199],
+  ['WD-11','Rani Pink Cotton Dress (M)',3199],
+  ['WD-12','Pink Textured Dress (S)',1999],
+  ['WD-13','Blue Floral Print Dress (S)',3650],
+  ['WD-14','Beige Shaded (S)',2499],
+  // WOMEN'S SHIRTS
+  ['WS-01','Blue Lace Shirt (M)',1899],
+  ['WS-02','Maroon Shirt (M)',1799],
+  ['WS-03','Blue Cut Work Shirt (L)',2550],
+  ['WS-04','Stripes & White Shirt (L)',1950],
+  ['WS-05','Mauve Stripes Shirt (M)',2199],
+  ['WS-06','Blue Striped Women Shirt (M)',1599],
+  // WOMEN'S CO-ORD SET
+  ['WC-01','Beige Set (L)',4050],
+  ['WC-02','Denim Set (L)',2150],
+  ['WC-03','Stripes Set (XL)',1950],
+  ['WC-04','Polkadot Skirt Set (L)',3799],
+  ['WC-05','Polkadot & Stripes Set (L)',3199],
+  ['WC-06','Floral Linen Set (L)',1850],
+  ['WC-07','Pastel Skirt Top Dupatta Set (L)',4399],
+  // WOMEN'S TOPS
+  ['WT-01','Bird Kurta (M)',2350],
+  ['WT-02','Polka Dot Top (M)',1199],
+  ['WT-03','Pink & White Stripes Top (L)',1550],
+  ['WT-04','Brown Top (S/M)',1450],
+  ['WT-05','Beige Top (M)',1650],
+  ['WT-06','Blue Chiffon Top (L)',1650],
+  ['WT-07','Pink Chiffon Top (L)',1199],
+  ['WT-08','3D Floral Top (M)',2599],
+  // WOMEN'S SET
+  ['WSE-01','Blazer Top Pant Set (S)',6499],
+  ['WSE-02','Beige Blazer And Pants (M)',4199],
+  ['WSE-03','Brown Coat And Pants Set (M)',3999],
+  ['WSE-04','Grey Shirt Pant Set (M)',3099],
+  ['WSE-05','Lilac Drape Set (S)',10999],
+  ['WSE-06','Teal Blue Suit (S)',4199],
+  // WOMEN'S SUIT
+  ['WSU-01','Rust Orange Suit (S)',7499],
+  ['WSU-02','Red Silk Suit (S)',5999],
+  ['WSU-03','Red Bandej Suit (S)',5600],
+  ['WSU-04','Nazakat Pink Heavy Collar Suit (S)',3999],
+  ['WSU-05','Nazakat Ombre Red Suit (L)',5199],
+  // WOMEN'S GOWN
+  ['WG-01','Black Gown (S)',5699],
+];
+
+seedData.forEach(([sku, item, price]) => addRow(sku, item, 0, price));
+</script>
+
+</body>
+</html>
